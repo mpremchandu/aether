@@ -1,7 +1,0 @@
-apiVersion: v1
-kind: ConfigMap
-metadata:
-  name: aether-gitops-prune-test
-  namespace: default
-data:
-  purpose: "Demonstrate Argo CD automated pruning"
