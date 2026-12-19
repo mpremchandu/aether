@@ -1,0 +1,15 @@
+apiVersion: v1
+kind: Service
+metadata:
+  name: aether-demo
+  labels:
+    app.kubernetes.io/name: aether-demo
+spec:
+  type: ClusterIP
+  selector:
+    app.kubernetes.io/name: aether-demo
+  ports:
+    - name: http
+      port: 80
+      targetPort: http
+      protocol: TCP
