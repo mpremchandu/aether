@@ -405,3 +405,153 @@ Remove Argo CD from the local cluster:
 ```bash
 kubectl delete namespace argocd
 ```
+
+## M4 — CI/CD Pipeline Automation
+
+M4 introduces an automated CI/CD pipeline using GitHub Actions, Docker and GitHub Container Registry (GHCR), integrated with the existing Argo CD GitOps deployment.
+
+### 1. CI/CD Architecture
+
+The pipeline automates application testing, Docker image creation, image publishing and Kubernetes manifest updates.
+
+**Pipeline flow:**
+
+1. Developer pushes code to the `main` branch or opens a pull request.
+2. GitHub Actions checks out the repository.
+3. Python 3.12 dependencies are installed.
+4. Automated application tests run using pytest.
+5. Docker Buildx builds the application image.
+6. On pushes to `main`, the image is published to GitHub Container Registry.
+7. GitHub Actions updates the image reference in `k8s/deployment.yaml`.
+8. The workflow commits and pushes the updated Kubernetes manifest to Git.
+9. Argo CD detects the Git change and synchronizes the Kubernetes Deployment.
+10. Kubernetes performs a rolling deployment using the newly published image.
+
+### 2. GitHub Actions Workflow
+
+Workflow location:
+
+```text
+.github/workflows/ci.yml
+```
+
+**Workflow triggers:**
+
+- Pushes to `main`
+- Pull requests targeting `main`
+
+**CI capabilities:**
+
+- Python 3.12 environment setup
+- Dependency installation using `requirements.txt`
+- Automated tests using `python -m pytest -v`
+- Docker Buildx configuration
+- Docker image build and publishing to GHCR
+
+### 3. Container Image Publishing
+
+Container images are published to GitHub Container Registry.
+
+Image repository:
+
+```text
+ghcr.io/mpremchandu/aether
+```
+
+Images use commit-based SHA tags to provide traceability between source code and deployed containers.
+
+Example:
+
+```text
+ghcr.io/mpremchandu/aether:sha-0d8297f5c98b11fa720c15ebf2f2819cd5f47926
+```
+
+The workflow uses GitHub's `GITHUB_TOKEN` for registry authentication.
+
+### 4. Automated GitOps Manifest Updates
+
+After successfully building and publishing the image, GitHub Actions updates the image reference in:
+
+```text
+k8s/deployment.yaml
+```
+
+The workflow commits the manifest change using the GitHub Actions bot identity and pushes it to `main`.
+
+Example commit:
+
+```text
+gitops: update AETHER image to sha-...
+```
+
+This connects CI image publishing with the existing GitOps deployment process.
+
+### 5. Argo CD Deployment Integration
+
+Argo CD monitors the AETHER Git repository and automatically detects the updated Kubernetes manifest.
+
+With automated synchronization and self-healing enabled:
+
+- Argo CD detects the new Git revision.
+- The Kubernetes Deployment is updated with the new GHCR image.
+- Kubernetes pulls the image and performs a rolling deployment.
+- Argo CD reports the application synchronization and health status.
+
+Git remains the source of truth for Kubernetes desired state.
+
+### 6. M4 Validation
+
+The completed M4 implementation was validated through the following checks:
+
+- GitHub Actions automated test execution: passed.
+- Application tests: 5 passed.
+- Docker image build: successful.
+- GHCR image publishing: successful.
+- Public GHCR image pull: verified.
+- Automated Kubernetes manifest update: verified.
+- GitOps update commit: successfully pushed.
+- Argo CD synchronization: `Synced`.
+- Argo CD application health: `Healthy`.
+- Kubernetes Deployment: 1/1 replicas available.
+- New GHCR image: running successfully.
+- Container restarts: 0.
+- Git working tree after automated GitOps update: clean.
+
+### 7. Useful CI/CD Commands
+
+Run application tests:
+
+```bash
+make test
+```
+
+Check Git status:
+
+```bash
+git status
+```
+
+Inspect recent commits:
+
+```bash
+git log -5 --oneline
+```
+
+Check the deployed image:
+
+```bash
+kubectl get deployment aether-demo -n default \
+  -o jsonpath='{.spec.template.spec.containers[0].image}{"\n"}'
+```
+
+Check deployment rollout:
+
+```bash
+kubectl rollout status deployment/aether-demo -n default
+```
+
+Check Argo CD application status:
+
+```bash
+kubectl get applications -n argocd
+```
