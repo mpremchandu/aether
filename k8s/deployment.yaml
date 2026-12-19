@@ -16,7 +16,7 @@ spec:
     spec:
       containers:
         - name: app
-          image: aether-demo:0.2.2
+          image: ghcr.io/mpremchandu/aether:sha-0d8297f5c98b11fa720c15ebf2f2819cd5f47926
           imagePullPolicy: IfNotPresent
           ports:
             - name: http
