@@ -16,7 +16,7 @@ spec:
     spec:
       containers:
         - name: app
-          image: aether-demo:0.1.0
+          image: aether-demo:0.2.2
           imagePullPolicy: IfNotPresent
           ports:
             - name: http
