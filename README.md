@@ -1,4 +1,4 @@
-# AETHER — Chapter 01: Kubernetes Foundation & Observability
+# AETHER — Kubernetes, Observability & GitOps Platform
 
 A minimal, reproducible deployment foundation for the AETHER platform. AETHER currently deploys a FastAPI service to a local Kind cluster and provides application observability through Prometheus and Grafana.
 
@@ -10,7 +10,8 @@ The platform control API is deliberately deferred until the deployment foundatio
 - Docker Engine
 - `kind`
 - `kubectl`
-
+- `git`
+- Argo CD CLI (optional; Kubernetes manifests and kubectl are sufficient for the documented workflow)
 ## M1 — Kubernetes Deployment Foundation
 
 ### 1. Run tests locally
@@ -267,6 +268,140 @@ Established the FastAPI application, container image, Kind deployment, Kubernete
 
 Added Prometheus application instrumentation, Kubernetes monitoring deployments, Grafana dashboards and controlled failure validation.
 
+**M3 — GitOps**
+
+Introduced Argo CD, automated synchronization, self-healing and automated pruning using Git as the source of truth.
+
 **Future milestones**
 
-GitOps, automated deployment reconciliation, CI/CD, platform control API, policy enforcement and automated rollback are future development objectives.
+CI/CD pipeline automation, platform control API, policy enforcement, production hardening and advanced rollback capabilities.
+
+## M3 — GitOps with Argo CD
+
+M3 introduces GitOps-based continuous delivery using Argo CD. The GitHub repository is the source of truth for Kubernetes application resources, while Argo CD continuously monitors the repository and reconciles the cluster with the declared desired state.
+
+### 1. GitOps Architecture
+
+- **Git repository:** `https://github.com/mpremchandu/aether`
+- **Branch:** `main`
+- **Manifest directory:** `k8s/`
+- **GitOps controller:** Argo CD
+- **Target cluster:** Local Kind cluster `aether-dev`
+- **Target namespace:** `default`
+
+The Argo CD Application is declared in:
+
+```text
+argocd/aether-application.yaml
+```
+
+It configures automated synchronization, pruning and self-healing.
+
+### 2. Argo CD Application
+
+The Application uses:
+
+- Automated synchronization to apply Git changes.
+- Automated pruning to remove resources deleted from Git.
+- Self-healing to correct live-cluster configuration drift.
+
+Key configuration:
+
+```yaml
+syncPolicy:
+  automated:
+    prune: true
+    selfHeal: true
+```
+
+### 3. GitOps Validation
+
+The following behaviors were tested against the running Kind cluster.
+
+**Automated synchronization**
+
+- Changed the AETHER Deployment replica count from 1 to 2 in Git.
+- Committed and pushed the change to `main`.
+- Argo CD detected the new revision and updated Kubernetes.
+- Verified the Deployment reached 2/2 available replicas.
+
+**Git-based desired-state restoration**
+
+- Changed the replica count from 2 back to 1 in Git.
+- Pushed the change to GitHub.
+- Argo CD reconciled Kubernetes to 1/1 replicas.
+
+**Self-healing**
+
+- Manually scaled the Kubernetes Deployment to 2 replicas using `kubectl scale`.
+- Argo CD detected the difference between the live cluster and Git.
+- The Deployment automatically returned to the Git-defined replica count of 1.
+
+**Automated pruning**
+
+- Added a dedicated test ConfigMap manifest to `k8s/`.
+- Confirmed Argo CD created the ConfigMap.
+- Removed the manifest from Git and pushed the deletion.
+- Argo CD automatically deleted the ConfigMap from Kubernetes.
+
+### 4. Useful GitOps Commands
+
+Check Argo CD Applications:
+
+```bash
+kubectl get applications -n argocd
+```
+
+Inspect the AETHER Application:
+
+```bash
+kubectl describe application aether -n argocd
+```
+
+Check the synchronized Git revision:
+
+```bash
+kubectl get application aether -n argocd \
+  -o jsonpath='{.status.sync.revision}{"\n"}'
+```
+
+Refresh the repository state:
+
+```bash
+kubectl annotate application aether -n argocd \
+  argocd.argoproj.io/refresh=hard --overwrite
+```
+
+Check the application Deployment:
+
+```bash
+kubectl get deployment,pods,svc -n default
+```
+
+### 5. Final M3 Validation
+
+The completed M3 validation confirmed:
+
+- Argo CD Application status: `Synced`
+- Argo CD Application health: `Healthy`
+- AETHER Deployment: 1/1 replicas available
+- AETHER Service: available
+- Prometheus and Grafana: running in the monitoring namespace
+- Automated sync: verified
+- Self-healing: verified
+- Automated pruning: verified
+
+Git remains the source of truth for the AETHER Kubernetes application manifests.
+### 6. M3 Cleanup
+
+Remove the Argo CD Application:
+
+```bash
+kubectl delete -f argocd/aether-application.yaml
+```
+
+Remove Argo CD from the local cluster:
+
+```bash
+kubectl delete namespace argocd
+```
