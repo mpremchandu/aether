@@ -1,6 +1,6 @@
 # AETHER — Kubernetes, Observability & GitOps Platform
 
-A minimal, reproducible deployment foundation for the AETHER platform. AETHER currently deploys a FastAPI service to a local Kind cluster and provides application observability through Prometheus and Grafana.
+A minimal, reproducible Kubernetes deployment and GitOps delivery foundation for AETHER. It deploys a FastAPI service to a local Kind cluster, provides application observability through Prometheus and Grafana, and automates container publishing and deployment updates through GitHub Actions, GHCR and Argo CD.
 
 The platform control API is deliberately deferred until the deployment foundation and observability capabilities are established.
 
@@ -37,10 +37,16 @@ make cluster-create
 
 If the cluster already exists, skip this step.
 
-### 4. Load the image into Kind and deploy
+### 4. Deploy to Kind
+
+The original M1 workflow used a locally built image (`aether-demo:0.1.0`).
+The current M4 deployment manifest references a commit-SHA-tagged image
+in GHCR. Therefore, `make image-load` does not change the image reference
+used by the current Kubernetes Deployment.
+
+For the current repository configuration:
 
 ```bash
-make image-load
 make deploy
 kubectl rollout status deployment/aether-demo --timeout=90s
 make status
@@ -274,7 +280,7 @@ Introduced Argo CD, automated synchronization, self-healing and automated prunin
 
 **Future milestones**
 
-CI/CD pipeline automation, platform control API, policy enforcement, production hardening and advanced rollback capabilities.
+Platform control API, policy enforcement, production hardening and advanced rollback capabilities.
 
 ## M3 — GitOps with Argo CD
 
